@@ -41,12 +41,13 @@ func (c *Cron) GetAllJobInfo() []entity.JobInfo {
 			ID:       j.ID,
 			Caption:  j.Caption,
 			Interval: j.Interval.String(),
+			LastRun:  j.LastExecution,
 		})
 	}
 	return jobInfos
 }
 
-func (c *Cron) AddDaily(j Job) {
+func (c *Cron) Add(j Job) {
 	c.jobs = append(c.jobs, j)
 }
 

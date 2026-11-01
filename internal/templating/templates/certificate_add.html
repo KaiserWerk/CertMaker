@@ -16,8 +16,9 @@
         <div class="form-group mb-2">
             <label for="issuer_id">Issuer</label>
             <select class="form-control" id="issuer_id" name="issuer_id">
+                <option value="0" disabled selected>Select an issuer</option>
                 {{ range .Issuers }}
-                    <option value="{{ .ID }}">{{ .Subject }}</option>
+                    <option value="{{ .ID }}">#{{ .ID }} {{ .Name }} [Subject: {{ .Subject }}]</option>
                 {{ end }}
             </select>
         </div>

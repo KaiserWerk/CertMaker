@@ -469,8 +469,8 @@ func (bh *BaseHandler) APIOCSPRequestHandler(w http.ResponseWriter, r *http.Requ
 		responseTemplate := ocsp.Response{
 			Status:           status,
 			SerialNumber:     ocspReq.SerialNumber,
-			ThisUpdate:       time.Now().Add(1 * time.Hour).UTC(),
-			NextUpdate:       time.Now().Add(1 * time.Hour).UTC(),
+			ThisUpdate:       time.Now().Add(-5 * time.Minute).UTC(),
+			NextUpdate:       time.Now().Add(5 * time.Minute).UTC(),
 			RevocationReason: ocsp.Unspecified,
 			IssuerHash:       crypto.SHA512,
 		}
@@ -480,7 +480,7 @@ func (bh *BaseHandler) APIOCSPRequestHandler(w http.ResponseWriter, r *http.Requ
 			w.WriteHeader(http.StatusInternalServerError)
 			return
 		}
-		logger.Debug("could not find cert info: " + err.Error())
+
 		w.WriteHeader(http.StatusBadRequest)
 		w.Write(resp)
 		return
@@ -524,7 +524,6 @@ func (bh *BaseHandler) APIOCSPRequestHandler(w http.ResponseWriter, r *http.Requ
 		responseTemplate.ExtraExtensions = []pkix.Extension{nonceExt}
 	}
 
-	//
 	resp, err := ocsp.CreateResponse(correctIssuer.Certificate, correctIssuer.Certificate, responseTemplate, correctIssuer.PrivateKey)
 	if err != nil {
 		logger.Errorf("could not create and sign OCSP response: %s", err.Error())

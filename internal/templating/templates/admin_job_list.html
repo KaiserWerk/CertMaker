@@ -21,6 +21,7 @@
                         <th>Job ID</th>
                         <th>Caption</th>
                         <th>Interval</th>
+                        <th>Last Run</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -29,10 +30,11 @@
                         <td>{{ .ID }}</td>
                         <td>{{ .Caption }}</td>
                         <td>{{ .Interval }}</td>
+                        <td>{{ .LastRun }}</td>
                     </tr>
                     {{ else }}
                     <tr>
-                        <td colspan="6">No jobs found.</td>
+                        <td colspan="4">No jobs found.</td>
                     </tr>
                     {{ end }}
                 </tbody>

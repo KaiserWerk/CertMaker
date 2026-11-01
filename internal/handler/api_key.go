@@ -167,6 +167,11 @@ func (bh *BaseHandler) EditAPIKeyHandler(w http.ResponseWriter, r *http.Request)
 		Edit:    true,
 		User:    user,
 	}
+
+	if r.Method == http.MethodPost {
+		// TODO: implement
+	}
+
 	if err := templating.ExecuteTemplate(w, template, data); err != nil {
 		logger.Errorf("could not execute template %s: %s", template, err.Error())
 	}

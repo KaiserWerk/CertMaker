@@ -123,7 +123,8 @@ func main() {
 		Logger: logger,
 		DBSvc:  ds,
 	})
-	cronjob.AddDaily(jobs.GenerateCTLsJob)
+	cronjob.Add(jobs.GenerateCTLsJob)
+	go cronjob.Run()
 
 	// set up the HTTP server
 	router := setupRoutes(config, logger, ds, sessMgr, cronjob, true)

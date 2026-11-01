@@ -6,6 +6,6 @@ import (
 	"github.com/KaiserWerk/CertMaker/internal/cron"
 )
 
-var GenerateCTLsJob = cron.NewJob("Generate CRLs", true, 24*time.Hour, func(deps *cron.Dependencies) error {
+var GenerateCTLsJob = cron.NewJob("Generate CRLs", true, 24*time.Minute, func(deps *cron.Dependencies) error {
 	return nil
 })

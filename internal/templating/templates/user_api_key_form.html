@@ -23,7 +23,7 @@
             <select class="form-control" id="issuer_id" name="issuer_id" size="1">
                 <option value="0" disabled selected>Select an issuer</option>
                 {{ range .Issuers }}
-                    <option value="{{ .ID }}">{{ .Name }} (Subject: {{ .Subject }})</option>
+                    <option value="{{ .ID }}">#{{ .ID }} {{ .Name }} [Subject: {{ .Subject }}]</option>
                 {{ end }}
             </select>
         </div>

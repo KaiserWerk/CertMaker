@@ -13,9 +13,19 @@ import (
 func (ds *DBService) GetAllIssuers() ([]*entity.Issuer, error) {
 	issuers := make([]*entity.Issuer, 0)
 	result := ds.db.Find(&issuers)
-
+	var err error
 	roots := make([]*entity.Issuer, 0)
 	for _, issuer := range issuers {
+
+		issuer.Certificate, err = loadCertificateFromPEM(issuer.CertificatePEM)
+		if err != nil {
+			return nil, err
+		}
+
+		issuer.PrivateKey, err = loadPrivateKeyFromPEM(issuer.PrivateKeyPEM)
+		if err != nil {
+			return nil, err
+		}
 		if issuer.ParentIssuerID == 0 {
 			roots = append(roots, issuer)
 		}

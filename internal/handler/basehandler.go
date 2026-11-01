@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"encoding/json"
 	"net/http"
 
 	"github.com/KaiserWerk/CertMaker/internal/certmaker"
@@ -24,4 +25,10 @@ type BaseHandler struct {
 
 func (bh *BaseHandler) ContextLogger(context string) *logrus.Entry {
 	return bh.Logger.WithField("context", context)
+}
+
+func jsonResponse(w http.ResponseWriter, status int, data any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(data)
 }
