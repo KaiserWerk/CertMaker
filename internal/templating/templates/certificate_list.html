@@ -20,6 +20,7 @@
             <th>Certificate</th>
             <th>Private Key</th>
             <th>Status</th>
+            <th>Issued for</th>
             <th>Action</th>
         </tr>
         </thead>
@@ -31,6 +32,7 @@
             <td><a href="/certificate/{{ .ID }}/download">Download</a></td>
             <td>{{ if eq .FromCSR false }}<a href="/privatekey/{{ .ID }}/download">Download</a>{{ end }}</td>
             <td>{{ if eq .Revoked true }}<span title="{{ .RevokedAt }}">Revoked</span>{{ else }}Good{{ end }}</td>
+            <td>{{ .CreatedForUser }}</td>
             <td>
                 {{ if eq .Revoked false }}
                 <a href="/certificate/{{ .ID }}/revoke" onclick="return confirm('Really revoke certificate with S/N {{ .SerialNumber }}');">Revoke</a>
@@ -39,7 +41,7 @@
         </tr>
         {{ else }}
         <tr>
-            <td colspan="3">No leaf certs found. <a href="/add">Create one!</a></td>
+            <td colspan="7">No leaf certs found. <a href="/certificate/add">Create one!</a></td>
         </tr>
         {{ end }}
         </tbody>

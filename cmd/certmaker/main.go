@@ -233,7 +233,6 @@ func setupRoutes(cfg *configuration.AppConfig, logger *logrus.Entry, dbSvc *dbse
 		defaultRouter.Use(mh.RequireSession)
 		defaultRouter.HandleFunc("/", bh.IndexHandler).Methods(http.MethodGet)
 		defaultRouter.HandleFunc("/favicon.ico", bh.FaviconHandler)
-		defaultRouter.HandleFunc("/root-certificate/download", bh.RootCertificateDownloadHandler).Methods(http.MethodGet)
 		defaultRouter.HandleFunc("/privatekey/{id}/download", bh.PrivateKeyDownloadHandler).Methods(http.MethodGet)
 
 		userRouter := router.PathPrefix("/user").Subrouter()
@@ -275,14 +274,14 @@ func setupRoutes(cfg *configuration.AppConfig, logger *logrus.Entry, dbSvc *dbse
 
 	apiRouter := router.PathPrefix("/api/v1").Subrouter()
 	apiRouter.Use(mh.RequireToken)
-	apiRouter.HandleFunc("/root-certificate/obtain", bh.APIRootCertificateDownloadHandler).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/issuer/{id}/root-certificate", bh.APIRootCertificateDownloadHandler).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/certificate/request-with-simplerequest", bh.APIRequestCertificateWithSimpleRequestHandler).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/certificate/request-with-csr", bh.APIRequestCertificateWithCSRHandler).Methods(http.MethodPost)
 	apiRouter.HandleFunc("/certificate/revoke", bh.APIRevokeCertificateHandler).Methods(http.MethodPost)
 	// apiRouter.HandleFunc("/certificate/{id}/obtain", bh.APIObtainCertificateHandler).Methods(http.MethodGet)
 	// apiRouter.HandleFunc("/privatekey/{id}/obtain", bh.APIObtainPrivateKeyHandler).Methods(http.MethodGet)
 	apiRouter.HandleFunc("/http-01/{challengeID}/solve", bh.APISolveHTTP01ChallengeHandler).Methods(http.MethodPost)
-	apiRouter.HandleFunc("/dns-01/{challengeID}/solve", bh.APISolveHTTP01ChallengeHandler).Methods(http.MethodGet)
+	apiRouter.HandleFunc("/dns-01/{challengeID}/solve", bh.APISolveDNS01ChallengeHandler).Methods(http.MethodPost)
 
 	ocspRouter := router.PathPrefix("/api/v1").Subrouter()
 	ocspRouter.HandleFunc("/ocsp/{base64}", bh.APIOCSPRequestHandler).Methods(http.MethodGet)

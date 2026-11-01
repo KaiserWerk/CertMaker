@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -73,44 +71,25 @@ func (bh *BaseHandler) CertificateListHandler(w http.ResponseWriter, r *http.Req
 	}
 }
 
-func (bh *BaseHandler) RootCertificateDownloadHandler(w http.ResponseWriter, r *http.Request) {
-	defer r.Body.Close()
-	logger := bh.ContextLogger("certificate")
-
-	certFile := filepath.Join(bh.Config.App.DataDir, global.RootCertificateFilename)
-	fh, err := os.Open(certFile)
-	if err != nil {
-		logger.Errorf("could not open root cert file for reading: %s", err.Error())
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-
-	w.Header().Set("Content-Type", global.PEMContentType)
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, global.RootCertificateFilename))
-
-	_, err = io.Copy(w, fh)
-	if err != nil {
-		logger.Errorf("could not write root cert contents: %s", err.Error())
-		http.Redirect(w, r, "/", http.StatusSeeOther)
-		return
-	}
-
-	_ = fh.Close()
-}
-
 // CertificateDownloadHandler downloads a certificate requested via UI
 func (bh *BaseHandler) CertificateDownloadHandler(w http.ResponseWriter, r *http.Request) {
 	defer r.Body.Close()
-	var user *entity.User
-	if r.Context().Value("user") != nil {
-		user = r.Context().Value("user").(*entity.User)
-	}
+	user := r.Context().Value("user").(*entity.User)
+
 	var (
 		logger = bh.ContextLogger("certificate")
 		vars   = mux.Vars(r)
 	)
 
-	ci, err := bh.DBSvc.FindCertInfo("id = ?", vars["id"])
+	idRaw := vars["id"]
+	id, err := strconv.ParseUint(idRaw, 10, 64)
+	if err != nil {
+		logger.Debug("invalid certificate id: " + err.Error())
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	ci, err := bh.DBSvc.FindCertInfo("id = ?", id)
 	if err != nil {
 		logger.Debug("could not find cert info: " + err.Error())
 		w.WriteHeader(http.StatusBadRequest)
@@ -124,16 +103,10 @@ func (bh *BaseHandler) CertificateDownloadHandler(w http.ResponseWriter, r *http
 	}
 
 	filename := fmt.Sprintf("%d-cert.pem", ci.SerialNumber)
-	certContent, err := os.ReadFile(filepath.Join(bh.Config.App.DataDir, "leafcerts", filename))
-	if err != nil {
-		logger.Debug("could not read certificate file: " + err.Error())
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
 
 	w.Header().Set("Content-Type", global.PEMContentType)
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
-	w.Write(certContent)
+	w.Write(ci.CertificatePEM)
 }
 
 // PrivateKeyDownloadHandler downloads a private key requested via UI
@@ -148,7 +121,15 @@ func (bh *BaseHandler) PrivateKeyDownloadHandler(w http.ResponseWriter, r *http.
 		vars   = mux.Vars(r)
 	)
 
-	ci, err := bh.DBSvc.FindCertInfo("id = ?", vars["id"])
+	idRaw := vars["id"]
+	id, err := strconv.ParseUint(idRaw, 10, 64)
+	if err != nil {
+		logger.Debug("invalid certificate id: " + err.Error())
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	ci, err := bh.DBSvc.FindCertInfo("id = ?", id)
 	if err != nil {
 		logger.Debug("could not find cert info: " + err.Error())
 		w.WriteHeader(http.StatusBadRequest)
@@ -162,16 +143,10 @@ func (bh *BaseHandler) PrivateKeyDownloadHandler(w http.ResponseWriter, r *http.
 	}
 
 	filename := fmt.Sprintf("%d-key.pem", ci.SerialNumber)
-	certContent, err := os.ReadFile(filepath.Join(bh.Config.App.DataDir, "leafcerts", filename))
-	if err != nil {
-		logger.Debug("could not read key file: " + err.Error())
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
 
 	w.Header().Set("Content-Type", global.PEMContentType)
 	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="%s"`, filename))
-	w.Write(certContent)
+	w.Write(ci.PrivateKeyPEM)
 }
 
 // CertificateAddHandler allows to add a new certificate + private key via UI
@@ -310,7 +285,9 @@ func (bh *BaseHandler) CertificateAddHandler(w http.ResponseWriter, r *http.Requ
 // AddCertificateFromCSRHandler enables you to upload a file containing a CSR to
 // the UI and create a certificate
 func (bh *BaseHandler) AddCertificateFromCSRHandler(w http.ResponseWriter, r *http.Request) {
-	logger := bh.ContextLogger("certificate")
+	var (
+		logger = bh.ContextLogger("certificate")
+	)
 	const template = "certificate_add_with_csr.html"
 
 	if csrMode := bh.DBSvc.GetSetting(global.SettingEnableCSRRequestMode); csrMode != "true" {
@@ -392,13 +369,19 @@ func (bh *BaseHandler) AddCertificateFromCSRHandler(w http.ResponseWriter, r *ht
 			return
 		}
 
-		validityRaw := r.FormValue("validity")
-		validity, err := time.ParseDuration(validityRaw)
+		validityRaw := r.FormValue("days")
+		days, err := strconv.Atoi(validityRaw)
 		if err != nil {
 			logger.Debug("could not parse validity duration: " + err.Error())
 			http.Redirect(w, r, "/certificate/list", http.StatusSeeOther)
 			return
 		}
+		if days < 1 {
+			days = 1
+		} else if days > 182 {
+			days = 182
+		}
+		validity := time.Duration(days) * 24 * time.Hour
 
 		_, sn, err := bh.Certmaker.CertificateFromCSR(issuer, csr, validity)
 		if err != nil {
@@ -407,13 +390,12 @@ func (bh *BaseHandler) AddCertificateFromCSRHandler(w http.ResponseWriter, r *ht
 			return
 		}
 
-		userFromContext := r.Context().Value("user")
-		u := userFromContext.(*entity.User)
-
 		ci := entity.CertInfo{
+			CreatedForUser: user.ID,
+			IssuerID:       issuer.ID,
 			SerialNumber:   sn,
 			FromCSR:        true,
-			CreatedForUser: u.ID,
+			ViaAPI:         false,
 		}
 		err = bh.DBSvc.AddCertInfo(&ci)
 		if err != nil {

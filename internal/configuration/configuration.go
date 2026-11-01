@@ -3,7 +3,6 @@ package configuration
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/KaiserWerk/CertMaker/internal/assets"
@@ -23,7 +22,6 @@ type (
 	App struct {
 		BindAddress string `yaml:"bind_address"`
 		ServerHost  string `yaml:"server_host"`
-		DataDir     string `yaml:"data_dir"`
 		LogDir      string `yaml:"log_dir"`
 	}
 	DB struct {
@@ -88,25 +86,6 @@ func Setup(file string) (*AppConfig, bool, error) {
 	}
 	if err := applyEnvOverrides(&cfg); err != nil {
 		return nil, created, err
-	}
-
-	_ = os.MkdirAll(cfg.App.DataDir, os.ModePerm)
-	snFile := filepath.Join(cfg.App.DataDir, "sn.txt")
-	if !helper.DoesFileExist(snFile) {
-		snCont, err := assets.ReadConfigFile(snDistFile)
-		if err != nil {
-			return nil, created, fmt.Errorf("serial number dist file '%s' not readable in embed.FS: %s", snDistFile, err.Error())
-		}
-
-		targetFile, err := os.Create(snFile)
-		if err != nil {
-			return nil, created, fmt.Errorf("could not create serial number file '%s': %s", snFile, err.Error())
-		}
-
-		_, err = targetFile.Write(snCont)
-		if err != nil {
-			return nil, created, fmt.Errorf("could not write dist file content to newly created serial number file '%s': %s", snFile, err.Error())
-		}
 	}
 
 	return &cfg, created, nil

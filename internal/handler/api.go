@@ -13,8 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
-	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/KaiserWerk/CertMaker/internal/certmaker"
@@ -175,10 +174,14 @@ func (bh *BaseHandler) APIRequestCertificateWithSimpleRequestHandler(w http.Resp
 	}
 
 	ci := entity.CertInfo{
+		IssuerID:       issuer.ID,
+		CreatedForUser: user.ID,
 		SerialNumber:   sn,
 		FromCSR:        false,
-		CreatedForUser: user.ID,
 		Revoked:        false,
+		ViaAPI:         true,
+		CertificatePEM: certData,
+		PrivateKeyPEM:  keyData,
 	}
 
 	if err = bh.DBSvc.AddCertInfo(&ci); err != nil {
@@ -249,10 +252,8 @@ func (bh *BaseHandler) APIRequestCertificateWithCSRHandler(w http.ResponseWriter
 		return
 	}
 
-	u := r.Context().Value("user").(*entity.User)
-
 	ri := entity.RequestInfo{
-		CreatedFor: u.ID,
+		CreatedFor: user.ID,
 		CsrBytes:   pemBlock.Bytes,
 		Status:     global.RequestInfoStatusAccepted,
 	}
@@ -350,6 +351,9 @@ func (bh *BaseHandler) APIRequestCertificateWithCSRHandler(w http.ResponseWriter
 	}
 
 	validityRaw := r.Header.Get("X-Validity")
+	if validityRaw == "" {
+		validityRaw = "168h" // 7 days
+	}
 	validity, err := time.ParseDuration(validityRaw)
 	if err != nil {
 		logger.Debugf("invalid X-Validity header: %s", err.Error())
@@ -371,6 +375,7 @@ func (bh *BaseHandler) APIRequestCertificateWithCSRHandler(w http.ResponseWriter
 		FromCSR:        true,
 		CreatedForUser: user.ID,
 		Revoked:        false,
+		CertificatePEM: certBytes,
 	}
 	err = bh.DBSvc.AddCertInfo(ci)
 	if err != nil {
@@ -499,8 +504,7 @@ func (bh *BaseHandler) APIOCSPRequestHandler(w http.ResponseWriter, r *http.Requ
 		responseTemplate.RevokedAt = revokedAt
 	}
 
-	// maybe add nonce extension back in the future
-
+	// maybe add nonce extension back in the future?
 	nonce, err := ocsputil.ExtractNonceFromRequestDER(requestData)
 	if err != nil {
 		logger.Errorf("could not extract nonce from OCSP request: %s", err.Error())
@@ -945,26 +949,30 @@ func (bh *BaseHandler) APISolveDNS01ChallengeHandler(w http.ResponseWriter, r *h
 
 // APIRootCertificateDownloadHandler allows to programmatically obtain the root certificate
 func (bh *BaseHandler) APIRootCertificateDownloadHandler(w http.ResponseWriter, r *http.Request) {
-	defer r.Body.Close()
-	logger := bh.ContextLogger("api")
 
-	certFile := filepath.Join(bh.Config.App.DataDir, global.RootCertificateFilename)
-	fh, err := os.Open(certFile)
+	defer r.Body.Close()
+	var (
+		vars        = mux.Vars(r)
+		logger      = bh.ContextLogger("api")
+		issuerIDRaw = vars["id"]
+	)
+
+	issuerID, err := strconv.ParseUint(issuerIDRaw, 10, 64)
 	if err != nil {
-		logger.WithField("error", err.Error()).Error("could not open root cert file for reading")
-		w.WriteHeader(http.StatusInternalServerError)
+		logger.WithField("error", err.Error()).Error("invalid issuer ID")
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	issuer, err := bh.DBSvc.FindIssuer("id = ?", issuerID)
+	if err != nil {
+		logger.WithField("error", err.Error()).Error("could not find issuer")
+		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
 	w.Header().Set("Content-Type", global.PEMContentType)
-	_, err = io.Copy(w, fh)
-	if err != nil {
-		logger.WithField("error", err.Error()).Error("could not write root cert contents")
-		w.WriteHeader(http.StatusInternalServerError)
-		return
-	}
-
-	_ = fh.Close()
+	w.Write(issuer.CertificatePEM)
 }
 
 // APIRevokeCertificateHandler allows a user to revoke a certificate what was issued to that user

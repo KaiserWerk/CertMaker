@@ -24,6 +24,9 @@
         <div class="row">
             <div class="col-md-3 label-row"><label for="csr_file">CSR file*</label></div>
             <div class="col-md-9 label-row"><input type="file" class="form-control" id="csr_file" name="csr_file" accept=".csr" required></div>
+
+            <div class="col-md-3 label-row"><label for="days">Days</label></div>
+            <div class="col-md-9 label-row"><input type="number" min="1" max="182" value="7" class="form-control" id="days" name="days" required></div>
         </div>
         <br>
         <button type="submit" class="btn btn-primary">Generate certificate from CSR</button>
