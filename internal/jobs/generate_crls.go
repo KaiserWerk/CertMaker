@@ -7,5 +7,5 @@ import (
 )
 
 var GenerateCTLsJob = cron.NewJob("Generate CRLs", true, 24*time.Minute, func(deps *cron.Dependencies) error {
-	return nil
+	return nil // TODO: Implement me
 })

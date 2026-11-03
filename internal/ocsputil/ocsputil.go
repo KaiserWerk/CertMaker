@@ -67,7 +67,7 @@ func ExtractNonceFromRequestDER(reqDER []byte) ([]byte, error) {
 	return nil, nil
 }
 
-func MustASN1Marshal(val interface{}) []byte {
+func MustASN1Marshal(val any) []byte {
 	b, err := asn1.Marshal(val)
 	if err != nil {
 		panic(err)

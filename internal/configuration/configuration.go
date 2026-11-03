@@ -5,7 +5,6 @@ import (
 	"os"
 	"strings"
 
-	"github.com/KaiserWerk/CertMaker/internal/assets"
 	"github.com/KaiserWerk/CertMaker/internal/helper"
 	"gopkg.in/yaml.v2"
 )
@@ -13,11 +12,9 @@ import (
 type (
 	// AppConfig represents the Go type of a configuration file
 	AppConfig struct {
-		App             App              `yaml:"app"`
-		Database        DB               `yaml:"database"`
-		RootKeyAlgo     string           `yaml:"root_key_algo"`
-		RootCertSubject CertSubject      `yaml:"root_cert_subject"`
-		StorageBox      StorageBoxConfig `yaml:"storagebox"`
+		App        App              `yaml:"app"`
+		Database   DB               `yaml:"database"`
+		StorageBox StorageBoxConfig `yaml:"storagebox"`
 	}
 	App struct {
 		BindAddress string `yaml:"bind_address"`
@@ -28,24 +25,11 @@ type (
 		Driver string `yaml:"driver"`
 		DSN    string `yaml:"dsn"`
 	}
-	CertSubject struct {
-		Organization  string `yaml:"organization"`
-		Country       string `yaml:"country"`
-		Province      string `yaml:"province"`
-		Locality      string `yaml:"locality"`
-		StreetAddress string `yaml:"street_address"`
-		PostalCode    string `yaml:"postal_code"`
-	}
 	StorageBoxConfig struct {
 		Username string `yaml:"username"`
 		Password string `yaml:"password"`
 		Host     string `yaml:"host"`
 	}
-)
-
-var (
-	configDistFile = "config.dist.yaml"
-	snDistFile     = "sn.dist.txt"
 )
 
 // Setup makes sure the configuration file and serial
@@ -56,19 +40,31 @@ func Setup(file string) (*AppConfig, bool, error) {
 	var created bool
 
 	if !helper.DoesFileExist(file) {
-		cont, err := assets.ReadConfigFile(configDistFile)
-		if err != nil {
-			return nil, false, fmt.Errorf("config dist file '%s' not readable in embed.FS: %s", configDistFile, err.Error())
+		exampleConfig := AppConfig{
+			App: App{
+				BindAddress: "0.0.0.0:8880",
+				ServerHost:  "http://localhost:8880",
+				LogDir:      "./logs",
+			},
+			Database: DB{
+				Driver: "mysql",
+				DSN:    "user:password@tcp(localhost:3306)/dbname?parseTime=true&charset=utf8",
+			},
+			StorageBox: StorageBoxConfig{
+				Username: "username",
+				Password: "password",
+				Host:     "host",
+			},
 		}
 
-		targetFile, err := os.Create(file)
+		cont, err := yaml.Marshal(exampleConfig)
+		if err != nil {
+			return nil, false, fmt.Errorf("could not marshal example config: %s", err.Error())
+		}
+
+		err = os.WriteFile(file, cont, 0o600)
 		if err != nil {
 			return nil, false, fmt.Errorf("could not create config file '%s': %s", file, err.Error())
-		}
-
-		_, err = targetFile.Write(cont)
-		if err != nil {
-			return nil, false, fmt.Errorf("could not write dist file content to newly created config file '%s': %s", file, err.Error())
 		}
 
 		created = true

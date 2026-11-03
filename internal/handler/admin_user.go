@@ -266,7 +266,6 @@ func (bh *BaseHandler) AdminUserAddHandler(w http.ResponseWriter, r *http.Reques
 	data.User = user
 
 	if r.Method == http.MethodPost {
-
 		username := r.FormValue("username")
 		email := r.FormValue("email")
 		password := r.FormValue("password")
@@ -334,6 +333,8 @@ func (bh *BaseHandler) AdminUserAddHandler(w http.ResponseWriter, r *http.Reques
 		}
 
 		templating.SetSuccessMessage(w, "User created successfully!")
+		http.Redirect(w, r, "/admin/user/list", http.StatusSeeOther)
+		return
 	}
 
 	if err := templating.ExecuteTemplate(w, template, data); err != nil {
@@ -462,9 +463,9 @@ func (bh *BaseHandler) AdminUserEditHandler(w http.ResponseWriter, r *http.Reque
 			http.Redirect(w, r, "/admin/user/list", http.StatusSeeOther)
 			return
 		}
-	}
 
-	templating.SetSuccessMessage(w, "User updated successfully!")
+		templating.SetSuccessMessage(w, "User updated successfully!")
+	}
 
 	if err := templating.ExecuteTemplate(w, template, data); err != nil {
 		logger.Errorf("could not execute template '%s': %s", template, err.Error())
