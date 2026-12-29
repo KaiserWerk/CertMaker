@@ -7,32 +7,39 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/asn1"
-	"encoding/json"
 	"encoding/pem"
 	"errors"
 	"fmt"
 
-	"github.com/KaiserWerk/CertMaker/internal/entity"
 	"golang.org/x/crypto/ocsp"
 )
 
-func subjectKeyIDFromSimpleRequest(sr entity.SimpleRequest) ([]byte, error) {
-	j, err := json.Marshal(sr)
-	if err != nil {
-		return nil, err
+// subjectKeyIDFromPublicKey computes the 160-bit RFC 5280 section 4.2.1.2 (method 1)
+// Subject Key Identifier: the SHA-1 hash of the DER subjectPublicKey BIT STRING value
+// (excluding tag, length, and number of unused bits).
+func subjectKeyIDFromPublicKey(pubKey crypto.PublicKey) ([]byte, error) {
+	if pubKey == nil {
+		return nil, errors.New("public key is nil")
 	}
 
-	sum := sha1.Sum(j)
-	return sum[:], nil
-}
-
-func subjectKeyIDFromCSR(csr *x509.CertificateRequest) ([]byte, error) {
-	spki, err := x509.MarshalPKIXPublicKey(csr.PublicKey)
+	spkiDER, err := x509.MarshalPKIXPublicKey(pubKey)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("marshal public key: %w", err)
 	}
 
-	sum := sha1.Sum(spki)
+	var spki struct {
+		Algorithm pkix.AlgorithmIdentifier
+		PublicKey asn1.BitString
+	}
+	rest, err := asn1.Unmarshal(spkiDER, &spki)
+	if err != nil {
+		return nil, fmt.Errorf("unmarshal SubjectPublicKeyInfo: %w", err)
+	}
+	if len(rest) != 0 {
+		return nil, errors.New("unexpected trailing data in SubjectPublicKeyInfo")
+	}
+
+	sum := sha1.Sum(spki.PublicKey.RightAlign())
 	return sum[:], nil
 }
 
