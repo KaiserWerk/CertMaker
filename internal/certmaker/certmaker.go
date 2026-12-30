@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"fmt"
 	"math/big"
 	"net"
 	"time"
@@ -70,7 +71,38 @@ func (cm *CertMaker) CertificateAndPrivateKeyFromSimpleRequest(issuer *entity.Is
 		return nil, nil, 0, err
 	}
 
-	ski, err := subjectKeyIDFromSimpleRequest(request)
+	var (
+		privKey any
+		pubKey  crypto.PublicKey
+	)
+
+	switch issuer.Certificate.SignatureAlgorithm {
+	case x509.SHA256WithRSA, x509.SHA384WithRSA, x509.SHA512WithRSA:
+		rsaPrivKey, err := rsa.GenerateKey(rand.Reader, 4096)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		privKey = rsaPrivKey
+		pubKey = &rsaPrivKey.PublicKey
+	case x509.ECDSAWithSHA256, x509.ECDSAWithSHA384, x509.ECDSAWithSHA512:
+		ecdsaPrivKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		privKey = ecdsaPrivKey
+		pubKey = &ecdsaPrivKey.PublicKey
+	case x509.PureEd25519:
+		edPubKey, edPrivKey, err := ed25519.GenerateKey(rand.Reader)
+		if err != nil {
+			return nil, nil, 0, err
+		}
+		privKey = edPrivKey
+		pubKey = edPubKey
+	default:
+		return nil, nil, 0, fmt.Errorf("unsupported issuer signature algorithm: %v", issuer.Certificate.SignatureAlgorithm)
+	}
+
+	ski, err := subjectKeyIDFromPublicKey(pubKey)
 	if err != nil {
 		return nil, nil, 0, err
 	}
@@ -97,36 +129,6 @@ func (cm *CertMaker) CertificateAndPrivateKeyFromSimpleRequest(issuer *entity.Is
 		DNSNames:       request.Domains,
 		IPAddresses:    ips,
 		EmailAddresses: request.EmailAddresses,
-	}
-
-	var (
-		privKey any
-		pubKey  crypto.PublicKey
-	)
-
-	switch issuer.Certificate.SignatureAlgorithm {
-	case x509.SHA256WithRSA, x509.SHA384WithRSA, x509.SHA512WithRSA:
-		rsaPrivKey, err := rsa.GenerateKey(rand.Reader, 4096)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		privKey = rsaPrivKey
-		pubKey = &rsaPrivKey.PublicKey
-	case x509.ECDSAWithSHA256, x509.ECDSAWithSHA384, x509.ECDSAWithSHA512:
-		ecdsaPrivKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		privKey = ecdsaPrivKey
-		pubKey = &ecdsaPrivKey.PublicKey
-
-	case x509.PureEd25519:
-		edPubKey, edPrivKey, err := ed25519.GenerateKey(rand.Reader)
-		if err != nil {
-			return nil, nil, 0, err
-		}
-		privKey = edPrivKey
-		pubKey = edPubKey
 	}
 
 	// Sign the certificate
@@ -163,7 +165,7 @@ func (cm *CertMaker) CertificateFromCSR(issuer *entity.Issuer, csr *x509.Certifi
 		return nil, 0, err
 	}
 
-	ski, err := subjectKeyIDFromCSR(csr)
+	ski, err := subjectKeyIDFromPublicKey(csr.PublicKey)
 	if err != nil {
 		return nil, 0, err
 	}
